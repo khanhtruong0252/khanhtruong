@@ -1,0 +1,231 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid}
+    // Fields: uid, name, email, role (admin/staff), createdAt
+    //
+    // Collection: customers
+    // Document ID: {phone}
+    // Fields: phone, name, zaloName, type, notes, createdBy, createdAt
+    //
+    // Collection: orders
+    // Document ID: {orderCode}
+    // Fields: orderCode, customerPhone, items, totalAmount, depositAmount, paymentStatus, orderStatus, notes, staffId, createdAt
+    //
+    // Collection: payments
+    // Document ID: {paymentId}
+    // Fields: id, orderCode, amount, method, transactionId, staffId, createdAt
+    //
+    // Collection: bankTransactions
+    // Document ID: {transactionId}
+    // Fields: id, date, amount, description, senderName, senderAccount, isMatched, matchedOrderCode, createdAt
+    //
+    // ===============================================================
+
+    // Collection: products
+    // Document ID: {productId}
+    // Fields: sku, name, category, price, costPrice, stock, minStock, unit, createdAt
+    //
+    // Collection: stockMovements
+    // Document ID: {movementId}
+    // Fields: productId, type, quantity, reason, staffId, createdAt
+    //
+    // Collection: livestreamSessions
+    // Document ID: {sessionId}
+    // Fields: title, date, status, totalRevenue, totalOrders, notes, createdAt
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        getUserData().role == 'admin' ||
+        (request.auth.token.email == "khanhtruong0252@gmail.com" && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isStaff() {
+      return isAuthenticated() && (getUserData().role == 'staff' || isAdmin());
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // ===============================================================
+    // Validation Functions
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'role', 'createdAt']) &&
+             data.uid is string &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.email is string &&
+             data.role in ['admin', 'staff'] &&
+             data.createdAt is string;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['phone', 'name', 'type', 'createdBy', 'createdAt']) &&
+             data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 15 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.type in ['Wholesale', 'Livestream', 'Retail'] &&
+             data.createdBy is string &&
+             data.createdAt is string;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['orderCode', 'customerPhone', 'items', 'totalAmount', 'paymentStatus', 'orderStatus', 'staffId', 'createdAt']) &&
+             data.orderCode is string &&
+             data.customerPhone is string &&
+             data.items is list &&
+             data.totalAmount is number &&
+             data.paymentStatus in ['Pending', 'Partial', 'Paid'] &&
+             data.orderStatus in ['New', 'Processing', 'Shipped', 'Completed', 'Cancelled'] &&
+             data.staffId is string &&
+             data.createdAt is string;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['sku', 'name', 'category', 'price', 'costPrice', 'stock', 'minStock', 'unit', 'createdAt']) &&
+             data.sku is string &&
+             data.name is string &&
+             data.category is string &&
+             data.price is number &&
+             data.costPrice is number &&
+             data.stock is number &&
+             data.minStock is number &&
+             data.unit is string &&
+             data.createdAt is string;
+    }
+
+    function isValidStockMovement(data) {
+      return data.keys().hasAll(['productId', 'type', 'quantity', 'reason', 'staffId', 'createdAt']) &&
+             data.productId is string &&
+             data.type in ['IN', 'OUT', 'ADJUST'] &&
+             data.quantity is number &&
+             data.reason is string &&
+             data.staffId is string &&
+             data.createdAt is string;
+    }
+
+    function isValidLivestreamSession(data) {
+      return data.keys().hasAll(['title', 'date', 'status', 'totalRevenue', 'totalOrders', 'createdAt']) &&
+             data.title is string &&
+             data.date is string &&
+             data.status in ['Upcoming', 'Live', 'Ended'] &&
+             data.totalRevenue is number &&
+             data.totalOrders is number &&
+             data.createdAt is string;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['id', 'orderCode', 'amount', 'method', 'staffId', 'createdAt']) &&
+             data.id is string &&
+             data.orderCode is string &&
+             data.amount is number &&
+             data.method in ['Cash', 'Bank Transfer'] &&
+             data.staffId is string &&
+             data.createdAt is string;
+    }
+
+    function isValidBankTransaction(data) {
+      return data.keys().hasAll(['id', 'date', 'amount', 'description', 'isMatched', 'createdAt']) &&
+             data.id is string &&
+             data.date is string &&
+             data.amount is number &&
+             data.description is string &&
+             data.isMatched is bool &&
+             data.createdAt is string;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Users collection
+    match /users/{uid} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (isAdmin() || isOwner(uid)) && isValidUser(request.resource.data);
+      allow update: if isAuthenticated() && (isAdmin() || (isOwner(uid) && request.resource.data.role == resource.data.role)) && isValidUser(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Customers collection
+    match /customers/{phone} {
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidCustomer(request.resource.data);
+      allow update: if isStaff() && isValidCustomer(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Orders collection
+    match /orders/{orderCode} {
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidOrder(request.resource.data);
+      allow update: if isStaff() && isValidOrder(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Products collection
+    match /products/{productId} {
+      allow read: if isStaff();
+      allow create: if isAdmin() && isValidProduct(request.resource.data);
+      allow update: if isStaff() && isValidProduct(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Stock Movements collection
+    match /stockMovements/{movementId} {
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidStockMovement(request.resource.data);
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Livestream Sessions collection
+    match /livestreamSessions/{sessionId} {
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidLivestreamSession(request.resource.data);
+      allow update: if isStaff() && isValidLivestreamSession(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Payments collection
+    match /payments/{paymentId} {
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidPayment(request.resource.data);
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Bank Transactions collection
+    match /bankTransactions/{transactionId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidBankTransaction(request.resource.data);
+      allow update: if isAdmin() && isValidBankTransaction(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

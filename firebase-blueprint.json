@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "System user with roles and permissions",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "name": { "type": "string", "description": "Full name" },
+        "email": { "type": "string", "format": "email", "description": "Email address" },
+        "role": { "type": "string", "enum": ["admin", "staff"], "description": "User role" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" }
+      },
+      "required": ["uid", "name", "email", "role", "createdAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Pottery business customer",
+      "type": "object",
+      "properties": {
+        "phone": { "type": "string", "description": "Unique phone number (identifier)" },
+        "name": { "type": "string", "description": "Customer name" },
+        "zaloName": { "type": "string", "description": "Optional Zalo name" },
+        "type": { "type": "string", "enum": ["Wholesale", "Livestream", "Retail"], "description": "Customer category" },
+        "notes": { "type": "string", "description": "Additional notes" },
+        "createdBy": { "type": "string", "description": "Staff UID who created the customer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" }
+      },
+      "required": ["phone", "name", "type", "createdBy", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Sales order",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string", "description": "Auto-generated order code (e.g., KH001)" },
+        "customerPhone": { "type": "string", "description": "Linked customer phone" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "quantity": { "type": "integer" },
+              "price": { "type": "number" }
+            }
+          }
+        },
+        "totalAmount": { "type": "number", "description": "Total order value" },
+        "depositAmount": { "type": "number", "description": "Amount paid as deposit" },
+        "paymentStatus": { "type": "string", "enum": ["Pending", "Partial", "Paid"], "description": "Current payment state" },
+        "orderStatus": { "type": "string", "enum": ["New", "Processing", "Shipped", "Completed", "Cancelled"], "description": "Current order fulfillment state" },
+        "notes": { "type": "string", "description": "Order notes" },
+        "staffId": { "type": "string", "description": "UID of staff handling the order" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" }
+      },
+      "required": ["orderCode", "customerPhone", "items", "totalAmount", "paymentStatus", "orderStatus", "staffId", "createdAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Payment record for an order",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orderCode": { "type": "string" },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["Cash", "Bank Transfer"] },
+        "transactionId": { "type": "string", "description": "Reference to BankTransaction if applicable" },
+        "staffId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orderCode", "amount", "method", "staffId", "createdAt"]
+    },
+    "BankTransaction": {
+      "title": "Bank Transaction",
+      "description": "Imported bank statement record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "amount": { "type": "number" },
+        "description": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderAccount": { "type": "string" },
+        "isMatched": { "type": "boolean" },
+        "matchedOrderCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "date", "amount", "description", "isMatched", "createdAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Inventory product",
+      "type": "object",
+      "properties": {
+        "sku": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "price": { "type": "number" },
+        "costPrice": { "type": "number" },
+        "stock": { "type": "number" },
+        "minStock": { "type": "number" },
+        "unit": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sku", "name", "category", "price", "costPrice", "stock", "minStock", "unit", "createdAt"]
+    },
+    "StockMovement": {
+      "title": "Stock Movement",
+      "description": "Inventory stock change record",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "type": { "type": "string", "enum": ["IN", "OUT", "ADJUST"] },
+        "quantity": { "type": "number" },
+        "reason": { "type": "string" },
+        "staffId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "type", "quantity", "reason", "staffId", "createdAt"]
+    },
+    "LivestreamSession": {
+      "title": "Livestream Session",
+      "description": "Livestream sales session",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["Upcoming", "Live", "Ended"] },
+        "totalRevenue": { "type": "number" },
+        "totalOrders": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "date", "status", "totalRevenue", "totalOrders", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": "User", "description": "System users" },
+    "/customers/{phone}": { "schema": "Customer", "description": "Customer database" },
+    "/orders/{orderCode}": { "schema": "Order", "description": "Sales orders" },
+    "/payments/{paymentId}": { "schema": "Payment", "description": "Payment history" },
+    "/bankTransactions/{transactionId}": { "schema": "BankTransaction", "description": "Bank statement records" },
+    "/products/{productId}": { "schema": "Product", "description": "Inventory products" },
+    "/stockMovements/{movementId}": { "schema": "StockMovement", "description": "Stock movement logs" },
+    "/livestreamSessions/{sessionId}": { "schema": "LivestreamSession", "description": "Livestream sessions" }
+  }
+}
